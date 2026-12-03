@@ -1,0 +1,155 @@
+
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JARVIS AI</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#020914;color:#8bdcff;font-family:Arial,sans-serif}
+header{text-align:center;padding:25px;border-bottom:1px solid #087ca8}
+h1{font-size:38px;letter-spacing:9px;text-shadow:0 0 18px #00aaff}
+.sub{letter-spacing:4px;color:#438eaf}
+main{max-width:950px;margin:auto;padding:15px}
+.panel{background:#061a2b;border:1px solid #087ca8;
+border-radius:13px;padding:20px;margin:14px 0;
+box-shadow:0 0 15px #003d6055}
+.clock{text-align:center;font-size:48px;color:#fff}
+.date{text-align:center;margin:8px;color:#65bfe9}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+h2{font-size:17px;letter-spacing:2px;color:#36c5ff}
+.value{font-size:24px;color:white}
+button,input{background:#082c43;color:#9be5ff;border:1px solid #168fc1;
+border-radius:7px;padding:12px;margin:4px;max-width:100%}
+button{cursor:pointer}
+button:hover{background:#075078}
+input{width:90%}
+#messages{height:170px;overflow:auto;color:white}
+#status{color:#65dfaa}
+footer{text-align:center;padding:20px;color:#397a9c;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+<h1>J.A.R.V.I.S.</h1>
+<div class="sub">PERSONAL INTELLIGENCE SYSTEM</div>
+<p id="status">● SYSTEM ONLINE</p>
+</header>
+<main>
+<section class="panel">
+<h2>LOKALE ZEIT</h2>
+<div class="clock" id="clock">--:--:--</div>
+<div class="date" id="date">Datum wird geladen</div>
+</section>
+
+<div class="grid">
+<section class="panel">
+<h2>WETTER LIVE</h2>
+<div class="value" id="weather">Wird geladen ...</div>
+<div id="place">Standort wird ermittelt</div>
+<button onclick="getWeather()">Wetter aktualisieren</button>
+</section>
+<section class="panel">
+<h2>SYSTEM DASHBOARD</h2>
+<div>System: <span class="value">ONLINE</span></div>
+<div>Browser: <span id="browser">---</span></div>
+<div>Akku: <span id="battery">Nicht verfügbar</span></div>
+<div>Netzwerk: <span id="network">---</span></div>
+</section>
+</div>
+
+<section class="panel">
+<h2>KI KOMMUNIKATION</h2>
+<div id="messages">JARVIS: Guten Tag. Alle Systeme sind bereit.</div>
+<input id="prompt" placeholder="Nachricht an JARVIS ...">
+<button onclick="send()">SENDEN</button>
+<button onclick="listen()">🎙 SPRECHEN</button>
+<button onclick="speak()">🔊 VORLESEN</button>
+</section>
+
+<section class="panel">
+<h2>MUSIK STEUERUNG</h2>
+<input type="file" id="music" accept="audio/*">
+<audio id="audio" controls style="width:100%"></audio>
+<button onclick="document.getElementById('audio').play()">▶ PLAY</button>
+<button onclick="document.getElementById('audio').pause()">Ⅱ PAUSE</button>
+</section>
+<footer>JARVIS AI · HOLOGRAPHIC INTERFACE · VERSION 1.0</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+
+function updateClock(){
+ const now=new Date();
+ $('clock').textContent=now.toLocaleTimeString('de-DE',{timeZone:'Europe/Berlin'});
+ $('date').textContent=now.toLocaleDateString('de-DE',{
+ weekday:'long',day:'2-digit',month:'long',year:'numeric',timeZone:'Europe/Berlin'
+ });
+}
+setInterval(updateClock,1000);updateClock();
+
+async function getWeather(){
+ $('weather').textContent='Lade Wetter ...';
+ let lat=52.52,lon=13.405,name='Berlin';
+ try{
+  if(navigator.geolocation){
+   const pos=await new Promise((resolve,reject)=>
+    navigator.geolocation.getCurrentPosition(resolve,reject,{timeout:5000}));
+   lat=pos.coords.latitude;lon=pos.coords.longitude;name='Dein Standort';
+  }
+ }catch(e){}
+ try{
+  const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,wind_speed_10m`);
+  const d=await r.json(),w=d.current;
+  const codes={0:'Klar',1:'Überwiegend klar',2:'Teilweise bewölkt',3:'Bewölkt',45:'Nebel',48:'Nebel',51:'Nieselregen',61:'Regen',63:'Regen',65:'Starker Regen',71:'Schnee',80:'Regenschauer',95:'Gewitter'};
+  $('weather').textContent=w.temperature_2m+' °C · '+(codes[w.weather_code]||'Wetter');
+  $('place').textContent=name+' · Wind '+w.wind_speed_10m+' km/h';
+ }catch(e){$('weather').textContent='Wetter nicht erreichbar';}
+}
+getWeather();
+
+$('browser').textContent=navigator.userAgent.includes('PlayStation')?'PlayStation':'Browser aktiv';
+$('network').textContent=navigator.onLine?'Online':'Offline';
+window.addEventListener('online',()=>$('network').textContent='Online');
+window.addEventListener('offline',()=>$('network').textContent='Offline');
+
+if(navigator.getBattery){
+ navigator.getBattery().then(b=>{
+  const show=()=> $('battery').textContent=Math.round(b.level*100)+'%';
+  show();b.addEventListener('levelchange',show);
+ });
+}
+
+function send(){
+ const p=$('prompt'),v=p.value.trim();if(!v)return;
+ $('messages').innerHTML+='<p>DU: '+safe(v)+'</p>';
+ let answer='Befehl empfangen. Ich bin bereit.';
+ if(/uhr|zeit/i.test(v))answer='Es ist '+new Date().toLocaleTimeString('de-DE');
+ else if(/datum|tag/i.test(v))answer='Heute ist '+new Date().toLocaleDateString('de-DE');
+ else if(/wetter/i.test(v))answer='Das aktuelle Wetter steht im Wetter-Dashboard.';
+ else if(/hallo|hi/i.test(v))answer='Guten Tag! Wie kann ich helfen?';
+ $('messages').innerHTML+='<p>JARVIS: '+answer+'</p>';
+ $('messages').scrollTop=$('messages').scrollHeight;
+ window.lastReply=answer;p.value='';
+}
+function safe(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+function listen(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){alert('Sprachsteuerung wird hier nicht unterstützt.');return;}
+ const rec=new SR();rec.lang='de-DE';
+ rec.onresult=e=>{$('prompt').value=e.results[0][0].transcript;send()};
+ rec.start();
+}
+function speak(){
+ if(!window.speechSynthesis)return;
+ const u=new SpeechSynthesisUtterance(window.lastReply||'JARVIS ist bereit.');
+ u.lang='de-DE';speechSynthesis.speak(u);
+}
+$('music').addEventListener('change',e=>{
+ if(e.target.files[0])$('audio').src=URL.createObjectURL(e.target.files[0]);
+});
+</script>
+</body>
+</html>
